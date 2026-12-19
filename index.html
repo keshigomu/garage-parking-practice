@@ -53,11 +53,15 @@
         color: var(--ink);
         font-size: 14px;
         line-height: 1.5;
+        overflow: hidden;
+        overscroll-behavior: none;
       }
       button { font: inherit; cursor: pointer; }
       .app {
         display: grid;
         grid-template-columns: 348px minmax(0, 1fr);
+        height: 100vh;
+        height: 100svh;
         height: 100dvh;
         overflow: hidden;
       }
@@ -239,7 +243,7 @@
       .hud {
         position: absolute;
         left: 50%;
-        bottom: max(12px, env(safe-area-inset-bottom));
+        bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
         transform: translateX(-50%);
         width: min(680px, calc(100% - 20px));
         background: var(--hud-bg);
@@ -251,17 +255,6 @@
         backdrop-filter: blur(6px);
       }
       .hud-top { display: flex; align-items: center; gap: 10px; }
-      .gear { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
-      .gear button {
-        border: none;
-        background: var(--panel-2);
-        color: var(--muted);
-        font-weight: 800;
-        font-size: 16px;
-        width: 46px; height: 42px;
-      }
-      .gear button.active { background: var(--accent); color: #fff; }
-      @media (prefers-color-scheme: dark) { .gear button.active { color: #06231f; } }
       .steer-wrap { flex: 1; min-width: 0; }
       .steer-head { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-weight: 700; }
       .steer-head output { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
@@ -294,11 +287,12 @@
         -webkit-user-select: none;
         touch-action: none;
       }
-      .pedal.brake { background: #f6ddd9; color: #8f1d13; border-color: #e3b3ab; }
-      .pedal.accel { background: #d5ecdd; color: #0c5a36; border-color: #a9d3b8; }
+      .pedal.back { background: #dde6f0; color: #1e3a5f; border-color: #b3c4d8; }
+      .pedal.fwd { background: #d5ecdd; color: #0c5a36; border-color: #a9d3b8; }
+      .pedal small { display: block; font-size: 11px; font-weight: 600; opacity: 0.75; margin-top: 2px; }
       @media (prefers-color-scheme: dark) {
-        .pedal.brake { background: #4a211c; color: #ffb4a8; border-color: #6e352d; }
-        .pedal.accel { background: #173d2a; color: #8fe3b6; border-color: #26573d; }
+        .pedal.back { background: #243447; color: #a9c6e8; border-color: #36506e; }
+        .pedal.fwd { background: #173d2a; color: #8fe3b6; border-color: #26573d; }
       }
       .pedal.pressed { filter: brightness(0.88); transform: translateY(1px); }
       .speed-box {
@@ -312,22 +306,87 @@
       }
       .speed-box .v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
       .speed-box .u { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+      .speed-box .dir { font-size: 11px; font-weight: 700; color: var(--accent-strong); line-height: 1.2; }
 
-      /* ---------- Mobile layout ---------- */
+      /* 設定トグル（スマホのみ表示） */
+      .settings-toggle { display: none; }
+
+      /* ---------- Mobile layout: 練習画面を全画面にし、設定は開閉シートに ---------- */
       @media (max-width: 880px) {
-        .app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
-        .stage { order: 1; min-height: 46dvh; }
-        .sidebar { order: 2; border-right: none; border-top: 1px solid var(--line); max-height: 42dvh; }
+        .app { display: block; height: 100vh; height: 100svh; height: 100dvh; }
+        .stage { height: 100%; }
+        .sidebar {
+          position: fixed;
+          left: 0; right: 0; bottom: 0;
+          height: min(68dvh, 560px);
+          border-right: none;
+          border-top: 1px solid var(--line);
+          border-radius: 18px 18px 0 0;
+          box-shadow: var(--shadow);
+          z-index: 20;
+          transform: translateY(105%);
+          visibility: hidden;
+          transition: transform 0.28s ease, visibility 0s linear 0.28s;
+        }
+        body.settings-open .sidebar {
+          transform: translateY(0);
+          visibility: visible;
+          transition: transform 0.28s ease;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .sidebar, body.settings-open .sidebar { transition: none; }
+        }
+        .tab-panels {
+          padding-bottom: calc(20px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        }
+        .settings-toggle {
+          display: block;
+          position: fixed;
+          top: calc(12px + env(safe-area-inset-top, 0px));
+          left: 12px;
+          z-index: 40;
+          border: 1px solid var(--line);
+          background: var(--hud-bg);
+          color: var(--ink);
+          border-radius: 999px;
+          padding: 9px 16px;
+          font-size: 13.5px;
+          font-weight: 800;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.14);
+        }
         .legend { display: none; }
-        .banner { font-size: 14px; top: 8px; }
-        .hud { bottom: 8px; padding: 8px 10px 10px; }
+        .view-tools { top: calc(12px + env(safe-area-inset-top, 0px)); }
+        .banner {
+          font-size: 14px;
+          top: calc(58px + env(safe-area-inset-top, 0px));
+          max-width: calc(100% - 24px);
+          white-space: normal;
+          text-align: center;
+        }
+        .hud {
+          bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+          width: calc(100% - 16px);
+          padding: 8px 10px 10px;
+        }
+        .speed-box { min-width: 70px; }
+        .pedal { padding: 10px 4px; font-size: 14px; }
+      }
+      /* 横向きスマホなど高さが低い画面: HUDを圧縮して描画範囲を確保 */
+      @media (max-height: 500px) and (max-width: 880px) {
+        .hud { padding: 6px 10px 8px; }
+        .hud input[type="range"] { height: 22px; }
+        .hud-bottom { margin-top: 5px; }
+        .pedal { padding: 7px 4px; }
+        .pedal small { display: none; }
+        .speed-box .v { font-size: 16px; }
+        .banner { top: calc(54px + env(safe-area-inset-top, 0px)); }
       }
     </style>
   </head>
   <body>
     <div class="app">
       <!-- ============ Sidebar ============ -->
-      <aside class="sidebar">
+      <aside class="sidebar" id="sidebar" aria-label="設定パネル">
         <div class="tabs" role="tablist" aria-label="設定">
           <button class="tab-btn" role="tab" id="tabbtn-vehicle" aria-controls="tab-vehicle" aria-selected="true">車種・車両設定</button>
           <button class="tab-btn" role="tab" id="tabbtn-env" aria-controls="tab-env" aria-selected="false">車庫・環境</button>
@@ -437,10 +496,10 @@
             <div class="group">
               <h3>操作ガイド</h3>
               <p class="note">
-                <kbd>↑</kbd><kbd>W</kbd> アクセル ／ <kbd>↓</kbd><kbd>S</kbd> ブレーキ ／
+                <kbd>↑</kbd><kbd>W</kbd> 前進 ／ <kbd>↓</kbd><kbd>S</kbd> 後退 ／
                 <kbd>←</kbd><kbd>→</kbd><kbd>A</kbd><kbd>D</kbd> ハンドル ／
-                <kbd>Shift</kbd> ギア切替(D/R) ／ <kbd>R</kbd> 位置リセット。<br>
-                HUDのボタンは長押し（タッチ・マウス）でも操作できます。
+                <kbd>R</kbd> 位置リセット。<br>
+                HUDの「前進」「後退」ボタンは長押しで進み、離すと止まります。
               </p>
             </div>
           </section>
@@ -519,10 +578,6 @@
         <!-- ============ HUD ============ -->
         <div class="hud">
           <div class="hud-top">
-            <div class="gear" role="group" aria-label="ギア">
-              <button id="gearD" class="active">D</button>
-              <button id="gearR">R</button>
-            </div>
             <div class="steer-wrap">
               <div class="steer-head"><span>◀ 左切</span><output id="steerOut">0°</output><span>右切 ▶</span></div>
               <div class="steer-track">
@@ -532,12 +587,13 @@
             <button class="center-btn" id="steerCenter">中央</button>
           </div>
           <div class="hud-bottom">
-            <button class="pedal brake" id="btnBrake">ブレーキ</button>
-            <div class="speed-box"><div class="v" id="speedVal">0.0</div><div class="u">km/h</div></div>
-            <button class="pedal accel" id="btnAccel">アクセル</button>
+            <button class="pedal back" id="btnBack">▼ 後退<small>長押しでバック</small></button>
+            <div class="speed-box"><div class="dir" id="dirVal">停止</div><div class="v" id="speedVal">0.0</div><div class="u">km/h</div></div>
+            <button class="pedal fwd" id="btnFwd">▲ 前進<small>長押しで前へ</small></button>
           </div>
         </div>
       </main>
+      <button class="settings-toggle" id="settingsToggle" aria-expanded="false" aria-controls="sidebar">設定</button>
     </div>
 
     <script>
@@ -556,7 +612,6 @@
       const veh = { length: 4.235, width: 1.835, wb: 2.650, foh: 0.788, turn: 5.4 }; // m
       const env = { road: 3.6, gw: 2.5, gd: 4.8, freePos: "right-road", fw: 0.6, fd: 1.5 };
       const car = { x: -3.2, y: -1.8, theta: 0, v: 0 }; // 初期: 左側道路上・右向き(0°)
-      let gear = "D";
       let steerNorm = 0;            // -1(左切最大) .. +1(右切最大) ※スライダー右=+ 
       let showGuides = true;
       let colliding = false;
@@ -717,22 +772,21 @@
          入力（キーボード / HUDボタン / スライダー）
          ================================================================ */
       const keys = {};
-      let pedalAccel = false, pedalBrake = false;
-      const GAME_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space"];
+      let pedalFwd = false, pedalBack = false;
+      const GAME_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"];
       window.addEventListener("keydown", (e) => {
         if (GAME_KEYS.includes(e.code)) {
           const tag = (e.target.tagName || "").toLowerCase();
           if (tag !== "input" && tag !== "select" && tag !== "textarea") e.preventDefault();
           keys[e.code] = true;
         }
-        if (e.code === "ShiftLeft" || e.code === "ShiftRight") { if (!e.repeat) setGear(gear === "D" ? "R" : "D"); }
         if (e.code === "KeyR" && !e.repeat) {
           const tag = (e.target.tagName || "").toLowerCase();
           if (tag !== "input" && tag !== "select" && tag !== "textarea") setApproach(0);
         }
       });
       window.addEventListener("keyup", (e) => { keys[e.code] = false; });
-      window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; pedalAccel = pedalBrake = false; });
+      window.addEventListener("blur", () => { for (const k in keys) keys[k] = false; pedalFwd = pedalBack = false; document.querySelectorAll(".pedal.pressed").forEach((el) => el.classList.remove("pressed")); });
 
       function bindPedal(el, set) {
         const on = (e) => { e.preventDefault(); set(true); el.classList.add("pressed"); };
@@ -743,16 +797,9 @@
         el.addEventListener("pointercancel", off);
         el.addEventListener("contextmenu", (e) => e.preventDefault());
       }
-      bindPedal($("btnAccel"), (v) => pedalAccel = v);
-      bindPedal($("btnBrake"), (v) => pedalBrake = v);
+      bindPedal($("btnFwd"), (v) => pedalFwd = v);
+      bindPedal($("btnBack"), (v) => pedalBack = v);
 
-      function setGear(g) {
-        gear = g;
-        $("gearD").classList.toggle("active", g === "D");
-        $("gearR").classList.toggle("active", g === "R");
-      }
-      $("gearD").addEventListener("click", () => setGear("D"));
-      $("gearR").addEventListener("click", () => setGear("R"));
       hudSteer.addEventListener("input", () => { steerNorm = hudSteer.value / 100; });
       $("steerCenter").addEventListener("click", () => { steerNorm = 0; hudSteer.value = 0; });
 
@@ -766,19 +813,17 @@
         if (keys["ArrowRight"] || keys["KeyD"]) steerNorm = Math.min(1, steerNorm + steerRate * dt);
         if ((keys["ArrowLeft"] || keys["KeyA"] || keys["ArrowRight"] || keys["KeyD"])) hudSteer.value = Math.round(steerNorm * 100);
 
-        const accelIn = pedalAccel || keys["ArrowUp"] || keys["KeyW"];
-        const brakeIn = pedalBrake || keys["ArrowDown"] || keys["KeyS"] || keys["Space"];
-        const dirSign = gear === "D" ? 1 : -1;
-        const maxSpeed = gear === "D" ? 2.4 : 1.7;
-        if (brakeIn) {
-          const dec = 3.6 * dt;
-          car.v = Math.abs(car.v) <= dec ? 0 : car.v - Math.sign(car.v) * dec;
-        } else if (accelIn) {
-          car.v += dirSign * 1.7 * dt;
-          car.v = Math.max(-maxSpeed, Math.min(maxSpeed, car.v));
-          if (Math.sign(car.v) !== dirSign && car.v !== 0) car.v = Math.max(-maxSpeed, Math.min(maxSpeed, car.v));
+        const fwdIn = pedalFwd || keys["ArrowUp"] || keys["KeyW"];
+        const backIn = pedalBack || keys["ArrowDown"] || keys["KeyS"];
+        if (fwdIn && !backIn) {
+          car.v += 1.7 * dt;
+          if (car.v > 2.4) car.v = 2.4;
+        } else if (backIn && !fwdIn) {
+          car.v -= 1.7 * dt;
+          if (car.v < -1.7) car.v = -1.7;
         } else {
-          const drag = 0.9 * dt;
+          // ボタンを離したら自然に減速して止まる（ブレーキ不要）
+          const drag = 2.2 * dt;
           car.v = Math.abs(car.v) <= drag ? 0 : car.v - Math.sign(car.v) * drag;
         }
         if (car.v !== 0) {
@@ -798,6 +843,8 @@
       const canvas = $("view");
       const ctx = canvas.getContext("2d");
       let CW = 0, CH = 0, SCALE = 40, OX = 0, OY = 0;
+      let viewHalfW = 8.8;   // 現在表示している横方向の半幅(m)
+      let hudReserve = 140;  // HUDが画面下部で占める高さ(px)。resize時に実測
       function resize() {
         const r = canvas.getBoundingClientRect();
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -805,16 +852,25 @@
         canvas.height = Math.max(1, Math.round(r.height * dpr));
         CW = r.width; CH = r.height;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const hud = document.querySelector(".hud");
+        if (hud) hudReserve = CH - hud.offsetTop + 8;
       }
       new ResizeObserver(resize).observe(canvas);
       const dark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
       function viewTransform() {
-        const halfW = CW / Math.max(CH, 1) < 1.05 ? 6.3 : 8.8; // 縦長画面では横を絞って車庫を大きく
-        const x0 = -halfW, x1 = halfW;
-        const y0 = -env.road - 1.5, y1 = env.gd + 1.3;
-        SCALE = Math.min(CW / (x1 - x0), CH / (y1 - y0)) * zoom;
-        OX = CW / 2 - ((x0 + x1) / 2) * SCALE;
-        OY = CH / 2 + ((y0 + y1) / 2) * SCALE;
+        // 車庫・前面道路・初期位置の車が、HUDや上部ボタンに隠れず
+        // 画面内に収まるよう、実際に見えている範囲へ全体をフィットさせる。
+        const topPad = CW <= 880 ? 56 : 16;          // 設定/ズームボタン分
+        const availW = Math.max(CW - 16, 120);
+        const availH = Math.max(CH - topPad - hudReserve, 120);
+        const y0 = -env.road - 0.35, y1 = env.gd + 0.55;
+        const yRange = y1 - y0;
+        // 横は車庫+フリースペース+初期位置の車が入る最低4.8m(半幅)を確保し、
+        // 画面が横長なほど広げて余白なく使う
+        viewHalfW = Math.min(8.8, Math.max(4.8, (yRange / 2) * (availW / availH)));
+        SCALE = Math.min(availW / (viewHalfW * 2), availH / yRange) * zoom;
+        OX = CW / 2;
+        OY = topPad + availH / 2 + ((y0 + y1) / 2) * SCALE;
       }
       const SX = (x) => OX + x * SCALE;
       const SY = (y) => OY - y * SCALE;
@@ -932,7 +988,7 @@
         ctx.fillStyle = dk ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.9)";
         ctx.font = "700 12px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("前面道路 " + env.road.toFixed(1) + " m", SX(-6.4), SY(-env.road + 0.35));
+        ctx.fillText("前面道路 " + env.road.toFixed(1) + " m", SX(Math.max(-6.4, -viewHalfW + 1.45)), SY(-env.road + 0.35));
         ctx.fillStyle = dk ? "rgba(255,255,255,0.65)" : "rgba(40,45,40,0.65)";
         ctx.fillText("車庫 " + env.gw.toFixed(1) + " m × " + env.gd.toFixed(1) + " m", SX(0), SY(env.gd - 0.3));
         if (f) {
@@ -958,7 +1014,8 @@
         const rOuter = Math.sqrt(Math.pow(veh.wb + veh.foh, 2) + Math.pow(aLr + veh.width / 2, 2)); // フロント外角
         const rRear = aLr;                                                    // 後輪軸中心
         const a0 = Math.atan2(car.y - icr.y, car.x - icr.x);
-        const dirSign = (gear === "D" ? 1 : -1) * Math.sign(delta);           // 進行方向の回転符号
+        const travelSign = car.v < -0.02 ? -1 : car.v > 0.02 ? 1 : (pedalBack ? -1 : 1);
+        const dirSign = travelSign * Math.sign(delta);           // 進行方向の回転符号
         const sweep = 2.3;
         ctx.save();
         ctx.lineWidth = 1;
@@ -1089,6 +1146,26 @@
       /* ================================================================
          UI バインド（タブ / プリセット / スライダー / 微調整）
          ================================================================ */
+      /* --- スマホ用: 設定シートの開閉（デスクトップでは常時表示） --- */
+      const settingsToggle = $("settingsToggle");
+      const mobileMq = window.matchMedia("(max-width: 880px)");
+      function setSettingsOpen(open) {
+        document.body.classList.toggle("settings-open", open);
+        settingsToggle.setAttribute("aria-expanded", String(open));
+        settingsToggle.textContent = open ? "設定を閉じる ✕" : "設定";
+        if (mobileMq.matches && !open) $("sidebar").setAttribute("aria-hidden", "true");
+        else $("sidebar").removeAttribute("aria-hidden");
+      }
+      settingsToggle.addEventListener("click", () => {
+        setSettingsOpen(!document.body.classList.contains("settings-open"));
+      });
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Escape") setSettingsOpen(false);
+      });
+      const syncSettingsA11y = () => setSettingsOpen(document.body.classList.contains("settings-open"));
+      if (mobileMq.addEventListener) mobileMq.addEventListener("change", syncSettingsA11y);
+      setSettingsOpen(false);
+
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", "false"));
@@ -1203,6 +1280,7 @@
         const dirTxt = Math.abs(steerNorm) < 0.01 ? "0°" : (steerNorm > 0 ? "右 " : "左 ") + Math.abs(dDeg).toFixed(0) + "°";
         $("steerOut").textContent = dirTxt;
         $("speedVal").textContent = (Math.abs(car.v) * 3.6).toFixed(1);
+        $("dirVal").textContent = car.v > 0.05 ? "前進中" : car.v < -0.05 ? "後退中" : "停止";
         $("ro-maxsteer").textContent = (maxSteerAngle() * 180 / Math.PI).toFixed(1) + "°";
         $("ro-steer").textContent = Math.abs(dDeg) < 0.05 ? "0.0°（直進）" : (steerNorm > 0 ? "右 " : "左 ") + Math.abs(dDeg).toFixed(1) + "°";
         $("ro-lr").textContent = Math.abs(steerAngle()) < 0.006 ? "∞（直進）" : Math.abs(veh.wb / Math.tan(steerAngle())).toFixed(2) + " m";
