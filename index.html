@@ -21,6 +21,9 @@
         --warn: #d92d20;
         --warn-bg: #fdecea;
         --ok: #12805c;
+        --pass: #6d28d9;
+        --pass-bg: #efe9fd;
+        --pass-line: #c9b8f5;
         --hud-bg: rgba(255, 255, 255, 0.96);
         --shadow: 0 10px 30px rgba(20, 35, 28, 0.18);
         --radius: 12px;
@@ -40,6 +43,9 @@
           --warn: #ff6b5e;
           --warn-bg: #4a1712;
           --ok: #34d399;
+          --pass: #c4b5fd;
+          --pass-bg: #2a2145;
+          --pass-line: #55457f;
           --hud-bg: rgba(23, 30, 26, 0.96);
           --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
         }
@@ -238,7 +244,7 @@
       .legend div { display: flex; align-items: center; gap: 7px; margin: 2px 0; }
       .swatch { width: 18px; height: 0; border-top: 3px solid; border-radius: 2px; flex: none; }
       .swatch.dot { width: 9px; height: 9px; border: none; border-radius: 50%; background: #e5484d; margin: 0 4.5px; }
-      .view-tools .dist-toggle { width: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+      .view-tools .dist-toggle, .view-tools .pass-toggle { width: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
       .view-tools button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
       @media (prefers-color-scheme: dark) { .view-tools button.active { color: #06231f; } }
       .dist-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 8px; }
@@ -257,6 +263,25 @@
       .dist-item b.d-caution { color: var(--amber); }
       .dist-item b.d-ok { color: var(--ok); }
       @media (max-width: 880px) { .dist-strip { grid-template-columns: repeat(3, 1fr); } }
+      .pass-strip {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        gap: 2px 14px;
+        background: var(--pass-bg);
+        border: 1px solid var(--pass-line);
+        border-radius: 8px;
+        padding: 4px 8px;
+        margin-bottom: 8px;
+        font-size: 12.5px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .pass-strip .pass-edge { color: var(--pass); font-weight: 800; }
+      .pass-strip .pass-k { color: var(--muted); font-size: 11px; font-weight: 700; margin-right: 3px; }
+      .pass-strip b { font-size: 13px; }
+      .pass-strip b.p-main { color: var(--pass); font-size: 15px; }
 
       /* ---------- HUD ---------- */
       .hud {
@@ -374,7 +399,9 @@
           box-shadow: 0 2px 8px rgba(0,0,0,0.14);
         }
         .legend { display: none; }
-        .view-tools { top: calc(12px + env(safe-area-inset-top, 0px)); }
+        .view-tools { top: calc(12px + env(safe-area-inset-top, 0px)); gap: 4px; }
+        .view-tools button { width: 32px; height: 34px; }
+        .view-tools .dist-toggle, .view-tools .pass-toggle { width: auto; padding: 0 8px; font-size: 12px; }
         .banner {
           font-size: 14px;
           top: calc(58px + env(safe-area-inset-top, 0px));
@@ -516,6 +543,11 @@
                 <button data-dist="off">距離表示 OFF</button>
               </div>
               <p class="note">車体から壁までの最小クリアランスと前後左右の距離、車庫中心からのずれを、寸法線と数字で画面上に表示します。練習画面右上の「距離」ボタンでも切り替えられます。15cm未満は赤、35cm未満は黄で警告します。</p>
+              <div class="seg" id="passToggleSeg" role="group" aria-label="前進量表示" style="margin-top:10px">
+                <button data-pass="on" class="active">前進量表示 ON</button>
+                <button data-pass="off">前進量表示 OFF</button>
+              </div>
+              <p class="note">車庫の端（進行方向側の入口角）から、後輪軸・前端・後端がどれだけ前進したかを、道路上の目盛りと数字で表示します。+は端を通過した距離、−は端に届くまでの距離です。距離表示とは別にオン／オフでき、練習画面右上の「前進」ボタンでも切り替えられます。</p>
             </div>
             <div class="group">
               <h3>操作ガイド</h3>
@@ -592,9 +624,11 @@
           <div><span class="swatch" style="border-color:#2f7fe0"></span>内輪差（内側後輪）</div>
           <div><span class="swatch" style="border-color:#e8a812"></span>外輪差（フロント外角）</div>
           <div><span class="swatch" style="border-color:#1fa37a"></span>距離（最小・前後左右）</div>
+          <div><span class="swatch" style="border-color:#8b5cf6"></span>前進量（車庫端〜後輪軸）</div>
         </div>
         <div class="view-tools">
           <button id="distToggle" class="dist-toggle active" aria-pressed="true" aria-label="距離表示のオンオフ">距離 ON</button>
+          <button id="passToggle" class="pass-toggle active" aria-pressed="true" aria-label="前進量表示のオンオフ">前進 ON</button>
           <button id="zoomOut" aria-label="縮小">−</button>
           <button id="zoomIn" aria-label="拡大">＋</button>
           <button id="zoomFit" aria-label="全体表示">⤢</button>
@@ -610,6 +644,12 @@
             <span class="dist-item"><span class="dist-k">前</span><b id="dist-front">–</b></span>
             <span class="dist-item"><span class="dist-k">後</span><b id="dist-rear">–</b></span>
             <span class="dist-item"><span class="dist-k">中心ずれ</span><b id="dist-center">–</b></span>
+          </div>
+          <div class="pass-strip" id="passStrip" aria-label="車庫の端からの前進量">
+            <span class="pass-edge" id="pass-edge">車庫右端基準</span>
+            <span><span class="pass-k">後輪軸</span><b class="p-main" id="pass-axle">–</b></span>
+            <span><span class="pass-k">前端</span><b id="pass-front">–</b></span>
+            <span><span class="pass-k">後端</span><b id="pass-rear">–</b></span>
           </div>
           <div class="hud-top">
             <div class="steer-wrap">
@@ -650,6 +690,9 @@
       let showGuides = true;
       let showDist = true;          // 距離の可視化（寸法線＋数字）のオンオフ
       let distData = null;          // 現在フレームの距離計測結果
+      let showPass = true;          // 前進量（車庫の端からの通過量）のオンオフ ※距離表示とは独立
+      let passData = null;          // 現在フレームの前進量計測結果
+      let passDir = 1;              // 進行方向: +1=東向き（右端基準）/ -1=西向き（左端基準）
       let colliding = false;
       let parked = false;
       let zoom = 1;
@@ -889,6 +932,38 @@
         });
         return { nearest, sides, centerX: toWorld(mid, 0).x };
       }
+
+      /* ================================================================
+         前進量の可視化（車庫の端からどれだけ前進したか）
+         - 基準は進行方向側の車庫入口角（東向きなら右端 x=+gw/2、
+           西向きなら左端 x=-gw/2）。車庫を通り過ぎて後退で入れる
+           際の停止位置（後輪軸が端を何m過ぎたか）を再現するための目安。
+         - 後輪軸・前端（フロントバンパー中央）・後端（リアバンパー
+           中央）の、基準端からの符号付き距離を出す。
+           + = 端を通過済み / − = 端に届くまでの残り。
+         - 車体がほぼ南北向き（後退で回転中など）の間は基準端を
+           切り替えず、直前の進行方向を保持する。
+         ================================================================ */
+      const fmtSignedM = (v) => (v >= 0 ? "+" : "-") + Math.abs(v).toFixed(2) + "m";
+      function computePass() {
+        const c = Math.cos(car.theta), s = Math.sin(car.theta);
+        if (Math.abs(c) >= 0.35) passDir = c > 0 ? 1 : -1;
+        const edgeX = passDir * env.gw / 2;
+        const f = veh.wb + veh.foh, r = -rearOverhang();
+        const toWorld = (lx, ly) => ({ x: car.x + lx * c - ly * s, y: car.y + lx * s + ly * c });
+        const axle = { x: car.x, y: car.y };
+        const front = toWorld(f, 0);
+        const rear = toWorld(r, 0);
+        const adv = (p) => (p.x - edgeX) * passDir;
+        return {
+          dir: passDir,
+          edgeX,
+          edgeName: passDir > 0 ? "右端" : "左端",
+          axle, front, rear,
+          axleAdv: adv(axle), frontAdv: adv(front), rearAdv: adv(rear),
+          yDim: -env.road + 0.42   // 道路上に引く目盛り（寸法線）の位置
+        };
+      }
       /* ================================================================
          入力（キーボード / HUDボタン / スライダー）
          ================================================================ */
@@ -1119,9 +1194,13 @@
         }
         ctx.restore();
 
+        passData = showPass ? computePass() : null;
         if (showDist) drawCenterline();
+        if (showPass) drawPassBase();
         drawGuides();
         drawCar();
+        // 前進量の寸法線より距離ラベルを前面に描く（重なっても読めるように）
+        if (showPass) drawPassOverlay();
         if (showDist) { distData = computeDistances(); drawDistances(); }
         else distData = null;
       }
@@ -1198,6 +1277,155 @@
           ctx.fillStyle = col.text;
           ctx.fillText(it.label, lx, ly + 0.5);
         }
+        ctx.restore();
+      }
+
+      /* 前進量: 車体の下に敷く基準端の延長線と道路上の目盛り */
+      function drawPassBase() {
+        if (!passData) return;
+        const p = passData;
+        ctx.save();
+        // 反対側の端（薄く）
+        ctx.strokeStyle = "rgba(139,92,246,0.30)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(SX(-p.edgeX), SY(0));
+        ctx.lineTo(SX(-p.edgeX), SY(-env.road));
+        ctx.stroke();
+        // 基準端の延長線（入口角から道路側へ）
+        ctx.strokeStyle = "rgba(139,92,246,0.85)";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.moveTo(SX(p.edgeX), SY(0));
+        ctx.lineTo(SX(p.edgeX), SY(-env.road));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // 目盛り（基準端=0、進行方向が+。−2.5m〜+3.0m、0.5m刻み）
+        const xA = p.edgeX - p.dir * 2.5, xB = p.edgeX + p.dir * 3.0;
+        ctx.strokeStyle = "rgba(196,181,253,0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(SX(xA), SY(p.yDim));
+        ctx.lineTo(SX(xB), SY(p.yDim));
+        ctx.stroke();
+        ctx.font = "700 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let adv = -2.5; adv <= 3.001; adv += 0.5) {
+          const x = p.edgeX + p.dir * adv;
+          if (Math.abs(x) > viewHalfW + 0.2) continue;
+          const major = Math.abs(adv - Math.round(adv)) < 0.01;
+          ctx.strokeStyle = "rgba(255,255,255,0.65)";
+          ctx.lineWidth = major ? 1.6 : 1;
+          ctx.beginPath();
+          ctx.moveTo(SX(x), SY(p.yDim));
+          ctx.lineTo(SX(x), SY(p.yDim + (major ? 0.20 : 0.12)));
+          ctx.stroke();
+          if (major) {
+            const label = adv === 0 ? "0" : (adv > 0 ? "+" + Math.round(adv) : "" + Math.round(adv));
+            ctx.fillStyle = "rgba(255,255,255,0.80)";
+            ctx.fillText(label, SX(x), SY(p.yDim) + 13);
+          }
+        }
+        ctx.restore();
+      }
+      /* 前進量: 車体の上に重ねる寸法線・投影マーカー・数字ラベル */
+      function drawPassOverlay() {
+        if (!passData) return;
+        const p = passData;
+        const col = "#8b5cf6";
+        ctx.save();
+        // 前端・後端の目盛りへの投影（車体が道路側にあるときだけ線を引く）
+        const proj = (pt, label) => {
+          if (Math.abs(pt.x) > viewHalfW + 0.1) return;
+          if (pt.y <= 0.3) {
+            ctx.strokeStyle = "rgba(167,139,250,0.55)";
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(SX(pt.x), SY(pt.y));
+            ctx.lineTo(SX(pt.x), SY(p.yDim));
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(SX(pt.x), SY(p.yDim), 3, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.arc(SX(pt.x), SY(p.yDim), 3, 0, Math.PI * 2); ctx.stroke();
+          if (Math.abs(pt.x - p.axle.x) >= 0.35) {
+            ctx.font = "700 10.5px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const lx = Math.max(12, Math.min(CW - 12, SX(pt.x)));
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(13,22,18,0.85)";
+            ctx.strokeText(label, lx, SY(p.yDim) - 12);
+            ctx.fillStyle = "#ede9fe";
+            ctx.fillText(label, lx, SY(p.yDim) - 12);
+          }
+        };
+        proj(p.front, "前");
+        proj(p.rear, "後");
+        // 後輪軸の投影線
+        if (Math.abs(p.axle.x) <= viewHalfW + 0.1 && p.axle.y <= 0.3) {
+          ctx.strokeStyle = "rgba(167,139,250,0.80)";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(SX(p.axle.x), SY(p.axle.y));
+          ctx.lineTo(SX(p.axle.x), SY(p.yDim));
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        // 基準端〜後輪軸の寸法線（目盛り上を太く）
+        const seg = (width, style) => {
+          ctx.strokeStyle = style;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(SX(p.edgeX), SY(p.yDim));
+          ctx.lineTo(SX(p.axle.x), SY(p.yDim));
+          ctx.stroke();
+        };
+        seg(6, "rgba(255,255,255,0.70)");
+        seg(3.5, col);
+        for (const x of [p.edgeX, p.axle.x]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(SX(x), SY(p.yDim) - 7);
+          ctx.lineTo(SX(x), SY(p.yDim) + 7);
+          ctx.stroke();
+        }
+        // 基準の入口角と後輪軸中心のマーカー
+        for (const pt of [{ x: p.edgeX, y: 0 }, p.axle]) {
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(SX(pt.x), SY(pt.y), 4.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(SX(pt.x), SY(pt.y), 4.2, 0, Math.PI * 2); ctx.stroke();
+        }
+        // 数字ラベル（ピル表示）
+        const pill = (text, cx, cy) => {
+          ctx.font = "700 11.5px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const w = ctx.measureText(text).width + 16, h = 20;
+          const lx = Math.max(w / 2 + 4, Math.min(CW - w / 2 - 4, cx));
+          const ly = Math.max(h / 2 + 4, Math.min(Math.max(h / 2 + 4, CH - hudReserve - h / 2 - 2), cy));
+          ctx.fillStyle = "rgba(24,16,46,0.88)";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.4;
+          roundRectPath(lx - w / 2, ly - h / 2, w, h, 10);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#ddd6fe";
+          ctx.fillText(text, lx, ly + 0.5);
+        };
+        pill("車庫" + p.edgeName, SX(p.edgeX) + p.dir * 44, SY(-0.34));
+        const mainText = p.axleAdv >= 0
+          ? "後輪軸 " + p.edgeName + "を " + p.axleAdv.toFixed(2) + "m 通過"
+          : "後輪軸 " + p.edgeName + "まであと " + Math.abs(p.axleAdv).toFixed(2) + "m";
+        pill(mainText, SX((p.edgeX + p.axle.x) / 2), SY(p.yDim) - 36);
         ctx.restore();
       }
 
@@ -1453,6 +1681,25 @@
         b.addEventListener("click", () => setShowDist(b.dataset.dist === "on"));
       });
 
+      /* --- 前進量表示のオンオフ（距離表示とは独立。右上ボタンと設定シートで同期） --- */
+      function setShowPass(v) {
+        showPass = v;
+        const btn = $("passToggle");
+        btn.textContent = v ? "前進 ON" : "前進 OFF";
+        btn.setAttribute("aria-pressed", String(v));
+        btn.classList.toggle("active", v);
+        $("passStrip").style.display = v ? "flex" : "none";
+        $("passToggleSeg").querySelectorAll("button").forEach((x) =>
+          x.classList.toggle("active", (x.dataset.pass === "on") === v));
+        // HUDの高さが変わるので、描画範囲の予約分を測り直す
+        const hud = document.querySelector(".hud");
+        if (hud && CH) hudReserve = CH - hud.offsetTop + 8;
+      }
+      $("passToggle").addEventListener("click", () => setShowPass(!showPass));
+      $("passToggleSeg").querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => setShowPass(b.dataset.pass === "on"));
+      });
+
       /* --- 微調整 --- */
       let moveStep = 0.10, rotStep = 5;
       function segBind(id, fn) {
@@ -1519,6 +1766,12 @@
           }
           const cx = distData.centerX;
           $("dist-center").textContent = Math.abs(cx) < 0.005 ? "0cm" : (cx > 0 ? "右 " : "左 ") + fmtDist(Math.abs(cx));
+        }
+        if (showPass && passData) {
+          $("pass-edge").textContent = "車庫" + passData.edgeName + "基準";
+          $("pass-axle").textContent = fmtSignedM(passData.axleAdv);
+          $("pass-front").textContent = fmtSignedM(passData.frontAdv);
+          $("pass-rear").textContent = fmtSignedM(passData.rearAdv);
         }
         if (colliding) { banner.className = "banner warn"; banner.textContent = "⚠️ 接触注意！"; }
         else if (parked) { banner.className = "banner ok"; banner.textContent = "駐車完了！車庫内に収まりました"; }
