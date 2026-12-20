@@ -238,6 +238,25 @@
       .legend div { display: flex; align-items: center; gap: 7px; margin: 2px 0; }
       .swatch { width: 18px; height: 0; border-top: 3px solid; border-radius: 2px; flex: none; }
       .swatch.dot { width: 9px; height: 9px; border: none; border-radius: 50%; background: #e5484d; margin: 0 4.5px; }
+      .view-tools .dist-toggle { width: auto; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+      .view-tools button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+      @media (prefers-color-scheme: dark) { .view-tools button.active { color: #06231f; } }
+      .dist-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 8px; }
+      .dist-item {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 3px 2px;
+        text-align: center;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .dist-item .dist-k { color: var(--muted); font-size: 10.5px; font-weight: 700; margin-right: 3px; }
+      .dist-item b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+      .dist-item b.d-danger { color: var(--warn); }
+      .dist-item b.d-caution { color: var(--amber); }
+      .dist-item b.d-ok { color: var(--ok); }
+      @media (max-width: 880px) { .dist-strip { grid-template-columns: repeat(3, 1fr); } }
 
       /* ---------- HUD ---------- */
       .hud {
@@ -492,6 +511,11 @@
                 <button data-guide="off">旋回ガイド OFF</button>
               </div>
               <p class="note">内輪差（青）・外輪差（黄）・回転中心（赤点）の表示を切り替えます。</p>
+              <div class="seg" id="distToggleSeg" role="group" aria-label="距離表示" style="margin-top:10px">
+                <button data-dist="on" class="active">距離表示 ON</button>
+                <button data-dist="off">距離表示 OFF</button>
+              </div>
+              <p class="note">車体から壁までの最小クリアランスと前後左右の距離、車庫中心からのずれを、寸法線と数字で画面上に表示します。練習画面右上の「距離」ボタンでも切り替えられます。15cm未満は赤、35cm未満は黄で警告します。</p>
             </div>
             <div class="group">
               <h3>操作ガイド</h3>
@@ -567,8 +591,10 @@
           <div><span class="swatch dot"></span>回転中心 (ICR)</div>
           <div><span class="swatch" style="border-color:#2f7fe0"></span>内輪差（内側後輪）</div>
           <div><span class="swatch" style="border-color:#e8a812"></span>外輪差（フロント外角）</div>
+          <div><span class="swatch" style="border-color:#1fa37a"></span>距離（最小・前後左右）</div>
         </div>
         <div class="view-tools">
+          <button id="distToggle" class="dist-toggle active" aria-pressed="true" aria-label="距離表示のオンオフ">距離 ON</button>
           <button id="zoomOut" aria-label="縮小">−</button>
           <button id="zoomIn" aria-label="拡大">＋</button>
           <button id="zoomFit" aria-label="全体表示">⤢</button>
@@ -577,6 +603,14 @@
 
         <!-- ============ HUD ============ -->
         <div class="hud">
+          <div class="dist-strip" id="distStrip" aria-label="現在の距離">
+            <span class="dist-item"><span class="dist-k">最小</span><b id="dist-min">–</b></span>
+            <span class="dist-item"><span class="dist-k">左</span><b id="dist-left">–</b></span>
+            <span class="dist-item"><span class="dist-k">右</span><b id="dist-right">–</b></span>
+            <span class="dist-item"><span class="dist-k">前</span><b id="dist-front">–</b></span>
+            <span class="dist-item"><span class="dist-k">後</span><b id="dist-rear">–</b></span>
+            <span class="dist-item"><span class="dist-k">中心ずれ</span><b id="dist-center">–</b></span>
+          </div>
           <div class="hud-top">
             <div class="steer-wrap">
               <div class="steer-head"><span>◀ 左切</span><output id="steerOut">0°</output><span>右切 ▶</span></div>
@@ -614,6 +648,8 @@
       const car = { x: -3.2, y: -1.8, theta: 0, v: 0 }; // 初期: 左側道路上・右向き(0°)
       let steerNorm = 0;            // -1(左切最大) .. +1(右切最大) ※スライダー右=+ 
       let showGuides = true;
+      let showDist = true;          // 距離の可視化（寸法線＋数字）のオンオフ
+      let distData = null;          // 現在フレームの距離計測結果
       let colliding = false;
       let parked = false;
       let zoom = 1;
@@ -767,6 +803,91 @@
         const g = { x0: -env.gw / 2, x1: env.gw / 2, y0: 0, y1: env.gd };
         return carCorners(car.x, car.y, car.theta).every(p =>
           p.x > g.x0 + 0.02 && p.x < g.x1 - 0.02 && p.y > g.y0 + 0.02 && p.y < g.y1 - 0.02);
+      }
+
+      /* ================================================================
+         距離の可視化（現時点のクリアランス計測）
+         - 最小: 車体輪郭（角丸）と壁線分の最短距離（最接近点同士）
+         - 前後左右: 車体各辺の中央から真横／真前後へ伸ばした
+           センサー状のレイが壁に当たるまでの距離
+         - 中心ずれ: 車体中心の車庫中心線（x=0）からの左右ずれ
+         壁には当たり判定のある壁に加え、道路の反対側の端（y=-road）
+         も含める（はみ出すと接触判定になる境界のため）。
+         ================================================================ */
+      const fmtDist = (d) => d == null || !isFinite(d) ? "—" : d < 0.995 ? Math.round(d * 100) + "cm" : d.toFixed(2) + "m";
+      const cross2 = (ax, ay, bx, by) => ax * by - ay * bx;
+      function pointSegClosest(p, a, b) {
+        const ex = b.x - a.x, ey = b.y - a.y;
+        const len2 = ex * ex + ey * ey;
+        let t = len2 ? ((p.x - a.x) * ex + (p.y - a.y) * ey) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        const q = { x: a.x + ex * t, y: a.y + ey * t };
+        return { d: Math.hypot(p.x - q.x, p.y - q.y), point: q };
+      }
+      function segSegClosest(p, p2, q, q2) {
+        if (segCross(p, p2, q, q2)) {
+          const r = { x: p2.x - p.x, y: p2.y - p.y }, s = { x: q2.x - q.x, y: q2.y - q.y };
+          const den = cross2(r.x, r.y, s.x, s.y);
+          if (Math.abs(den) > 1e-9) {
+            const t = cross2(q.x - p.x, q.y - p.y, s.x, s.y) / den;
+            const pt = { x: p.x + r.x * t, y: p.y + r.y * t };
+            return { d: 0, carPoint: pt, wallPoint: pt };
+          }
+          return { d: 0, carPoint: p, wallPoint: p };
+        }
+        let best = null;
+        const consider = (res, carPoint, wallPoint) => {
+          if (!best || res.d < best.d) best = { d: res.d, carPoint, wallPoint };
+        };
+        let r1 = pointSegClosest(p, q, q2);  consider(r1, p, r1.point);
+        r1 = pointSegClosest(p2, q, q2);     consider(r1, p2, r1.point);
+        r1 = pointSegClosest(q, p, p2);      consider(r1, r1.point, q);
+        r1 = pointSegClosest(q2, p, p2);     consider(r1, r1.point, q2);
+        return best;
+      }
+      function distWalls() {
+        return wallSegments().concat([{ a: { x: -11, y: -env.road }, b: { x: 11, y: -env.road } }]);
+      }
+      function rayDist(origin, dir, walls) {
+        let best = null;
+        for (const w of walls) {
+          const ex = w.b.x - w.a.x, ey = w.b.y - w.a.y;
+          const den = cross2(dir.x, dir.y, ex, ey);
+          if (Math.abs(den) < 1e-9) continue;
+          const ax = w.a.x - origin.x, ay = w.a.y - origin.y;
+          const t = cross2(ax, ay, ex, ey) / den;
+          const u = cross2(ax, ay, dir.x, dir.y) / den;
+          if (t > 0.001 && u >= 0 && u <= 1 && (!best || t < best.d)) {
+            best = { d: t, hit: { x: origin.x + dir.x * t, y: origin.y + dir.y * t } };
+          }
+        }
+        return best;
+      }
+      function computeDistances() {
+        const walls = distWalls();
+        const poly = carBodyPoly(car.x, car.y, car.theta);
+        let nearest = null;
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i], b = poly[(i + 1) % poly.length];
+          for (const w of walls) {
+            const res = segSegClosest(a, b, w.a, w.b);
+            if (!nearest || res.d < nearest.d) nearest = res;
+          }
+        }
+        const c = Math.cos(car.theta), s = Math.sin(car.theta);
+        const f = veh.wb + veh.foh, r = -rearOverhang(), hw = veh.width / 2, mid = (f + r) / 2;
+        const toWorld = (lx, ly) => ({ x: car.x + lx * c - ly * s, y: car.y + lx * s + ly * c });
+        const sideDefs = [
+          { key: "front", label: "前", origin: toWorld(f, 0),    dir: { x: c, y: s } },
+          { key: "rear",  label: "後", origin: toWorld(r, 0),    dir: { x: -c, y: -s } },
+          { key: "left",  label: "左", origin: toWorld(mid, hw), dir: { x: -s, y: c } },
+          { key: "right", label: "右", origin: toWorld(mid, -hw), dir: { x: s, y: -c } }
+        ];
+        const sides = sideDefs.map((sd) => {
+          const hit = rayDist(sd.origin, sd.dir, walls);
+          return { key: sd.key, label: sd.label, origin: sd.origin, d: hit ? hit.d : null, hit: hit ? hit.hit : null };
+        });
+        return { nearest, sides, centerX: toWorld(mid, 0).x };
       }
       /* ================================================================
          入力（キーボード / HUDボタン / スライダー）
@@ -998,8 +1119,86 @@
         }
         ctx.restore();
 
+        if (showDist) drawCenterline();
         drawGuides();
         drawCar();
+        if (showDist) { distData = computeDistances(); drawDistances(); }
+        else distData = null;
+      }
+
+      function drawCenterline() {
+        ctx.save();
+        ctx.strokeStyle = dark() ? "rgba(94,234,212,0.45)" : "rgba(14,117,105,0.50)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.moveTo(SX(0), SY(-env.road));
+        ctx.lineTo(SX(0), SY(env.gd));
+        ctx.stroke();
+        ctx.restore();
+      }
+      function distColors(d) {
+        if (d < 0.15) return { line: "#e5484d", text: "#ff9d97", cls: "d-danger" };
+        if (d < 0.35) return { line: "#e8a812", text: "#ffd166", cls: "d-caution" };
+        return { line: "#1fa37a", text: "#5eead4", cls: "d-ok" };
+      }
+      function drawDistances() {
+        if (!distData) return;
+        const items = [];
+        for (const sd of distData.sides) {
+          if (sd.d != null && sd.d <= 2.5) {
+            items.push({ a: sd.origin, b: sd.hit, d: sd.d, label: sd.label + " " + fmtDist(sd.d), nearest: false });
+          }
+        }
+        const n = distData.nearest;
+        if (n && n.d <= 2.5) {
+          items.push({ a: n.carPoint, b: n.wallPoint, d: n.d, label: "最小 " + fmtDist(n.d), nearest: true });
+        }
+        ctx.save();
+        // 寸法線（白い縁取りの上に色線、最小は破線）
+        for (const it of items) {
+          const col = distColors(it.d).line;
+          ctx.setLineDash(it.nearest ? [6, 4] : []);
+          ctx.strokeStyle = "rgba(255,255,255,0.75)";
+          ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(SX(it.a.x), SY(it.a.y)); ctx.lineTo(SX(it.b.x), SY(it.b.y)); ctx.stroke();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(SX(it.a.x), SY(it.a.y)); ctx.lineTo(SX(it.b.x), SY(it.b.y)); ctx.stroke();
+          ctx.setLineDash([]);
+          for (const p of [it.a, it.b]) {
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(SX(p.x), SY(p.y), 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.arc(SX(p.x), SY(p.y), 3.2, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+        // 数字ラベル（線の中点から少しずらしたピル表示）
+        ctx.font = "700 11.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (const it of items) {
+          const ax = SX(it.a.x), ay = SY(it.a.y), bx = SX(it.b.x), by = SY(it.b.y);
+          let dx = bx - ax, dy = by - ay;
+          const len = Math.hypot(dx, dy) || 1;
+          dx /= len; dy /= len;
+          const off = it.nearest ? -17 : 15;
+          const tw = ctx.measureText(it.label).width;
+          const w = tw + 14, h = 19;
+          let lx = (ax + bx) / 2 - dy * off;
+          let ly = (ay + by) / 2 + dx * off;
+          lx = Math.max(w / 2 + 4, Math.min(CW - w / 2 - 4, lx));
+          ly = Math.max(h / 2 + 4, Math.min(Math.max(h / 2 + 4, CH - hudReserve - h / 2), ly));
+          const col = distColors(it.d);
+          ctx.fillStyle = "rgba(13,22,18,0.86)";
+          ctx.strokeStyle = col.line;
+          ctx.lineWidth = 1.4;
+          roundRectPath(lx - w / 2, ly - h / 2, w, h, 9);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col.text;
+          ctx.fillText(it.label, lx, ly + 0.5);
+        }
+        ctx.restore();
       }
 
       function drawGuides() {
@@ -1235,6 +1434,25 @@
         });
       });
 
+      /* --- 距離表示のオンオフ（画面右上ボタンと設定シートで同期） --- */
+      function setShowDist(v) {
+        showDist = v;
+        const btn = $("distToggle");
+        btn.textContent = v ? "距離 ON" : "距離 OFF";
+        btn.setAttribute("aria-pressed", String(v));
+        btn.classList.toggle("active", v);
+        $("distStrip").style.display = v ? "grid" : "none";
+        $("distToggleSeg").querySelectorAll("button").forEach((x) =>
+          x.classList.toggle("active", (x.dataset.dist === "on") === v));
+        // HUDの高さが変わるので、描画範囲の予約分を測り直す
+        const hud = document.querySelector(".hud");
+        if (hud && CH) hudReserve = CH - hud.offsetTop + 8;
+      }
+      $("distToggle").addEventListener("click", () => setShowDist(!showDist));
+      $("distToggleSeg").querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => setShowDist(b.dataset.dist === "on"));
+      });
+
       /* --- 微調整 --- */
       let moveStep = 0.10, rotStep = 5;
       function segBind(id, fn) {
@@ -1289,6 +1507,19 @@
         $("ro-y").textContent = fmtM(car.y);
         let hd = car.theta * 180 / Math.PI; if (hd < 0) hd += 360;
         $("ro-heading").textContent = hd.toFixed(0) + "°";
+        if (showDist && distData) {
+          const n = distData.nearest;
+          const minEl = $("dist-min");
+          minEl.textContent = n ? fmtDist(n.d) : "—";
+          minEl.className = n ? distColors(n.d).cls : "";
+          for (const sd of distData.sides) {
+            const el = $("dist-" + sd.key);
+            el.textContent = fmtDist(sd.d);
+            el.className = sd.d != null ? distColors(sd.d).cls : "";
+          }
+          const cx = distData.centerX;
+          $("dist-center").textContent = Math.abs(cx) < 0.005 ? "0cm" : (cx > 0 ? "右 " : "左 ") + fmtDist(Math.abs(cx));
+        }
         if (colliding) { banner.className = "banner warn"; banner.textContent = "⚠️ 接触注意！"; }
         else if (parked) { banner.className = "banner ok"; banner.textContent = "駐車完了！車庫内に収まりました"; }
         else { banner.className = "banner"; banner.textContent = ""; }
