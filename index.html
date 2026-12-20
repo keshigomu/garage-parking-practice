@@ -419,14 +419,14 @@
               <select id="presetSelect" aria-label="プリセット車種">
                 <option value="ex30">Volvo EX30</option>
                 <option value="aura">日産 ノートオーラ</option>
-                <option value="mini">MINI Cooper SE</option>
+                <option value="mini" selected>MINI Cooper SE</option>
                 <option value="brz">SUBARU BRZ</option>
                 <option value="custom">カスタム</option>
               </select>
               <div class="preset-grid">
                 <button class="preset-btn" data-preset="ex30">Volvo EX30</button>
                 <button class="preset-btn" data-preset="aura">ノートオーラ</button>
-                <button class="preset-btn" data-preset="mini">MINI Cooper SE</button>
+                <button class="preset-btn active" data-preset="mini">MINI Cooper SE</button>
                 <button class="preset-btn" data-preset="brz">SUBARU BRZ</button>
               </div>
             </div>
@@ -643,7 +643,7 @@
         brz:  { name: "SUBARU BRZ",        length: 4265, width: 1775, wb: 2575, foh: 860, turn: 5.4 }
       };
 
-      const veh = { length: 4.235, width: 1.835, wb: 2.650, foh: 0.788, turn: 5.4 }; // m
+      const veh = { length: 3.860, width: 1.755, wb: 2.525, foh: 0.746, turn: 5.1 }; // m（初期設定: MINI Cooper SE）
       const env = { road: 3.6, gw: 2.5, gd: 4.8, freePos: "right-road", fw: 0.6, fd: 1.5 };
       const car = { x: -3.2, y: -1.8, theta: 0, v: 0 }; // 初期: 左側道路上・右向き(0°)
       let steerNorm = 0;            // -1(左切最大) .. +1(右切最大) ※スライダー右=+ 
@@ -1534,7 +1534,7 @@
         updateHud();
         requestAnimationFrame(loop);
       }
-      applyPreset("ex30");
+      applyPreset("mini");
       resize();
       requestAnimationFrame(loop);
 </script>
