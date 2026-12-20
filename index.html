@@ -547,7 +547,7 @@
                 <button data-pass="on" class="active">前進量表示 ON</button>
                 <button data-pass="off">前進量表示 OFF</button>
               </div>
-              <p class="note">車庫の端（進行方向側の入口角）から、後輪軸・前端・後端がどれだけ前進したかを、道路上の目盛りと数字で表示します。+は端を通過した距離、−は端に届くまでの距離です。距離表示とは別にオン／オフでき、練習画面右上の「前進」ボタンでも切り替えられます。</p>
+              <p class="note">進行方向側のフリースペースの外側の端（フリースペースがない場合や反対側にある場合は車庫の端）から、後輪軸・前端・後端がどれだけ前進したかを、道路上の目盛りと数字で表示します。+は端を通過した距離、−は端に届くまでの距離です。距離表示とは別にオン／オフでき、練習画面右上の「前進」ボタンでも切り替えられます。</p>
             </div>
             <div class="group">
               <h3>操作ガイド</h3>
@@ -624,7 +624,7 @@
           <div><span class="swatch" style="border-color:#2f7fe0"></span>内輪差（内側後輪）</div>
           <div><span class="swatch" style="border-color:#e8a812"></span>外輪差（フロント外角）</div>
           <div><span class="swatch" style="border-color:#1fa37a"></span>距離（最小・前後左右）</div>
-          <div><span class="swatch" style="border-color:#8b5cf6"></span>前進量（車庫端〜後輪軸）</div>
+          <div><span class="swatch" style="border-color:#8b5cf6"></span>前進量（基準端〜後輪軸）</div>
         </div>
         <div class="view-tools">
           <button id="distToggle" class="dist-toggle active" aria-pressed="true" aria-label="距離表示のオンオフ">距離 ON</button>
@@ -645,8 +645,8 @@
             <span class="dist-item"><span class="dist-k">後</span><b id="dist-rear">–</b></span>
             <span class="dist-item"><span class="dist-k">中心ずれ</span><b id="dist-center">–</b></span>
           </div>
-          <div class="pass-strip" id="passStrip" aria-label="車庫の端からの前進量">
-            <span class="pass-edge" id="pass-edge">車庫右端基準</span>
+          <div class="pass-strip" id="passStrip" aria-label="基準端からの前進量">
+            <span class="pass-edge" id="pass-edge">フリー右端基準</span>
             <span><span class="pass-k">後輪軸</span><b class="p-main" id="pass-axle">–</b></span>
             <span><span class="pass-k">前端</span><b id="pass-front">–</b></span>
             <span><span class="pass-k">後端</span><b id="pass-rear">–</b></span>
@@ -690,7 +690,7 @@
       let showGuides = true;
       let showDist = true;          // 距離の可視化（寸法線＋数字）のオンオフ
       let distData = null;          // 現在フレームの距離計測結果
-      let showPass = true;          // 前進量（車庫の端からの通過量）のオンオフ ※距離表示とは独立
+      let showPass = true;          // 前進量（フリーの端からの通過量）のオンオフ ※距離表示とは独立
       let passData = null;          // 現在フレームの前進量計測結果
       let passDir = 1;              // 進行方向: +1=東向き（右端基準）/ -1=西向き（左端基準）
       let colliding = false;
@@ -934,10 +934,12 @@
       }
 
       /* ================================================================
-         前進量の可視化（車庫の端からどれだけ前進したか）
-         - 基準は進行方向側の車庫入口角（東向きなら右端 x=+gw/2、
-           西向きなら左端 x=-gw/2）。車庫を通り過ぎて後退で入れる
-           際の停止位置（後輪軸が端を何m過ぎたか）を再現するための目安。
+         前進量の可視化（フリースペースの端からどれだけ前進したか）
+         - 基準は進行方向側の外側の端。フリースペースが進行方向側に
+           あればその外側の端（東向き＋右側フリーならフリー右端
+           x=+gw/2+fw）、なければ車庫の端（東向きなら車庫右端
+           x=+gw/2）。車庫を通り過ぎて後退で入れる際の停止位置
+           （後輪軸がフリーの端を何m過ぎたか）を再現するための目安。
          - 後輪軸・前端（フロントバンパー中央）・後端（リアバンパー
            中央）の、基準端からの符号付き距離を出す。
            + = 端を通過済み / − = 端に届くまでの残り。
@@ -948,7 +950,15 @@
       function computePass() {
         const c = Math.cos(car.theta), s = Math.sin(car.theta);
         if (Math.abs(c) >= 0.35) passDir = c > 0 ? 1 : -1;
-        const edgeX = passDir * env.gw / 2;
+        const hw = env.gw / 2;
+        const free = freeRect();
+        let leftEdgeX = -hw, rightEdgeX = hw;
+        let leftEdgeName = "車庫左端", rightEdgeName = "車庫右端";
+        if (free && env.freePos.startsWith("left")) { leftEdgeX = free.x0; leftEdgeName = "フリー左端"; }
+        if (free && env.freePos.startsWith("right")) { rightEdgeX = free.x1; rightEdgeName = "フリー右端"; }
+        const edgeX = passDir > 0 ? rightEdgeX : leftEdgeX;
+        const otherEdgeX = passDir > 0 ? leftEdgeX : rightEdgeX;
+        const edgeName = passDir > 0 ? rightEdgeName : leftEdgeName;
         const f = veh.wb + veh.foh, r = -rearOverhang();
         const toWorld = (lx, ly) => ({ x: car.x + lx * c - ly * s, y: car.y + lx * s + ly * c });
         const axle = { x: car.x, y: car.y };
@@ -958,7 +968,8 @@
         return {
           dir: passDir,
           edgeX,
-          edgeName: passDir > 0 ? "右端" : "左端",
+          otherEdgeX,
+          edgeName,
           axle, front, rear,
           axleAdv: adv(axle), frontAdv: adv(front), rearAdv: adv(rear),
           yDim: -env.road + 0.42   // 道路上に引く目盛り（寸法線）の位置
@@ -1290,8 +1301,8 @@
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 6]);
         ctx.beginPath();
-        ctx.moveTo(SX(-p.edgeX), SY(0));
-        ctx.lineTo(SX(-p.edgeX), SY(-env.road));
+        ctx.moveTo(SX(p.otherEdgeX), SY(0));
+        ctx.lineTo(SX(p.otherEdgeX), SY(-env.road));
         ctx.stroke();
         // 基準端の延長線（入口角から道路側へ）
         ctx.strokeStyle = "rgba(139,92,246,0.85)";
@@ -1421,7 +1432,7 @@
           ctx.fillStyle = "#ddd6fe";
           ctx.fillText(text, lx, ly + 0.5);
         };
-        pill("車庫" + p.edgeName, SX(p.edgeX) + p.dir * 44, SY(-0.34));
+        pill(p.edgeName, SX(p.edgeX) + p.dir * 44, SY(-0.34));
         const mainText = p.axleAdv >= 0
           ? "後輪軸 " + p.edgeName + "を " + p.axleAdv.toFixed(2) + "m 通過"
           : "後輪軸 " + p.edgeName + "まであと " + Math.abs(p.axleAdv).toFixed(2) + "m";
@@ -1768,7 +1779,7 @@
           $("dist-center").textContent = Math.abs(cx) < 0.005 ? "0cm" : (cx > 0 ? "右 " : "左 ") + fmtDist(Math.abs(cx));
         }
         if (showPass && passData) {
-          $("pass-edge").textContent = "車庫" + passData.edgeName + "基準";
+          $("pass-edge").textContent = passData.edgeName + "基準";
           $("pass-axle").textContent = fmtSignedM(passData.axleAdv);
           $("pass-front").textContent = fmtSignedM(passData.frontAdv);
           $("pass-rear").textContent = fmtSignedM(passData.rearAdv);
